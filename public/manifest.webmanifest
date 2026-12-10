@@ -1,0 +1,13 @@
+{
+  "name": "Football Manager Cup",
+  "short_name": "FMCup",
+  "description": "Diseña y administra tus propios torneos deportivos.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07152B",
+  "theme_color": "#07152B",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

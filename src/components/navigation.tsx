@@ -1,0 +1,47 @@
+"use client";
+
+import { useState } from "react";
+import { ChartIcon, GridIcon, HistoryIcon, MenuIcon, TrophyIcon, UsersIcon, UsersRoundIcon } from "@/components/icons";
+
+const links = [
+  { label: "Inicio", icon: GridIcon, active: true },
+  { label: "Crear torneo", icon: TrophyIcon },
+  { label: "Mis torneos", icon: GridIcon },
+  { label: "Equipos y jugadores", icon: UsersIcon },
+  { label: "Participantes", icon: UsersRoundIcon },
+  { label: "Estadísticas", icon: ChartIcon },
+  { label: "Historial", icon: HistoryIcon },
+];
+
+export function Sidebar({ onOpenDemo, onHome }: { onOpenDemo: () => void; onHome: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="mobile-menu" aria-label="Abrir navegación" aria-expanded={open} onClick={() => setOpen(!open)}><MenuIcon /></button>
+      {open && <button className="nav-scrim" aria-label="Cerrar navegación" onClick={() => setOpen(false)} />}
+      <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
+        <a className="brand sidebar-brand" href="#inicio">
+          <span className="brand-mark"><TrophyIcon /></span>
+          <span className="brand-words"><strong>FOOTBALL</strong><span>MANAGER CUP</span></span>
+        </a>
+        <div className="nav-label">MENÚ PRINCIPAL</div>
+        <nav aria-label="Navegación principal" className="side-links">
+          {links.map(({ label, icon: Icon, active }) => (
+            <a key={label} href={label === "Inicio" ? "#inicio" : `#${label.toLowerCase().replaceAll(" ", "-")}`} className={`side-link ${active ? "side-link-active" : ""}`} onClick={(event) => {
+              setOpen(false);
+              if (label === "Inicio") { event.preventDefault(); onHome(); }
+              if (label === "Crear torneo" || label === "Mis torneos") { event.preventDefault(); onOpenDemo(); }
+            }}>
+              <Icon /> <span>{label}</span>{label === "Mis torneos" && <span className="nav-soon">PRONTO</span>}
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-rule" />
+          <span className="version-tag">TU PRÓXIMA TEMPORADA<br/><strong>COMIENZA AQUÍ</strong></span>
+          <span className="sidebar-version">FMC · TEMPORADA 01</span>
+        </div>
+      </aside>
+    </>
+  );
+}
