@@ -9,7 +9,7 @@ const PIN_HASH_BYTES = 64;
 export async function verifyAccessPin(pin: string): Promise<boolean> {
   const encoded = process.env.FMC_PIN_HASH;
   if (!encoded) throw new Error("FMC_PIN_HASH is not configured.");
-  const [algorithm, saltText, digestText, extra] = encoded.split("$");
+  const [algorithm, saltText, digestText, extra] = encoded.split(":");
   if (algorithm !== PIN_HASH_PREFIX || !saltText || !digestText || extra !== undefined) {
     throw new Error("FMC_PIN_HASH has an invalid format.");
   }

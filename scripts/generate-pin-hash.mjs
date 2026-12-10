@@ -23,7 +23,7 @@ function finish() {
   const salt = randomBytes(16);
   const digest = scryptSync(pin, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
   pin = "";
-  console.log(`FMC_PIN_HASH=scrypt$${salt.toString("base64url")}$${digest.toString("base64url")}`);
+  console.log(`FMC_PIN_HASH=scrypt:${salt.toString("base64url")}:${digest.toString("base64url")}`);
   console.log(`FMC_SESSION_SECRET=${randomBytes(32).toString("base64url")}`);
 }
 
