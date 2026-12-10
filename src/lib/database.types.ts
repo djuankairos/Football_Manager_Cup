@@ -239,45 +239,130 @@ export type Database = {
           },
         ]
       }
+      tournament_match_goals: {
+        Row: {
+          created_at: string
+          entry_id: string
+          id: string
+          match_id: string
+          minute: number | null
+          owner_id: string
+          player_id: string | null
+          player_name: string
+          tournament_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entry_id: string
+          id?: string
+          match_id: string
+          minute?: number | null
+          owner_id: string
+          player_id?: string | null
+          player_name: string
+          tournament_id: string
+        }
+        Update: {
+          created_at?: string
+          entry_id?: string
+          id?: string
+          match_id?: string
+          minute?: number | null
+          owner_id?: string
+          player_id?: string | null
+          player_name?: string
+          tournament_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_match_goals_entry_fkey"
+            columns: ["entry_id", "owner_id", "tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_entries"
+            referencedColumns: ["id", "owner_id", "tournament_id"]
+          },
+          {
+            foreignKeyName: "tournament_match_goals_match_fkey"
+            columns: ["match_id", "owner_id", "tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_matches"
+            referencedColumns: ["id", "owner_id", "tournament_id"]
+          },
+          {
+            foreignKeyName: "tournament_match_goals_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tournament_matches: {
         Row: {
+          away_entry_id: string | null
           away_score: number | null
           away_team_name: string
           created_at: string
           date_label: string
+          home_entry_id: string | null
           home_score: number | null
           home_team_name: string
           id: string
           owner_id: string
           round_number: number
+          scheduled_at: string | null
           tournament_id: string
+          venue: string | null
         }
         ComputedFields: never
         Insert: {
+          away_entry_id?: string | null
           away_score?: number | null
           away_team_name: string
           created_at?: string
           date_label: string
+          home_entry_id?: string | null
           home_score?: number | null
           home_team_name: string
           id?: string
           owner_id: string
           round_number: number
+          scheduled_at?: string | null
           tournament_id: string
+          venue?: string | null
         }
         Update: {
+          away_entry_id?: string | null
           away_score?: number | null
           away_team_name?: string
           created_at?: string
           date_label?: string
+          home_entry_id?: string | null
           home_score?: number | null
           home_team_name?: string
           id?: string
           owner_id?: string
           round_number?: number
+          scheduled_at?: string | null
           tournament_id?: string
+          venue?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "tournament_matches_away_entry_fkey"
+            columns: ["away_entry_id", "owner_id", "tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_entries"
+            referencedColumns: ["id", "owner_id", "tournament_id"]
+          },
+          {
+            foreignKeyName: "tournament_matches_home_entry_fkey"
+            columns: ["home_entry_id", "owner_id", "tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_entries"
+            referencedColumns: ["id", "owner_id", "tournament_id"]
+          },
           {
             foreignKeyName: "tournament_matches_owner_id_fkey"
             columns: ["owner_id"]

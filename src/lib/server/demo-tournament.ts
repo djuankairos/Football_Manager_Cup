@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
+import { getPrimaryWorkspaceId } from "@/lib/server/workspace";
 
 const tournamentName = "Copa Nocturna";
 const demoTeams = ["Atlético Norte", "Real Cantera", "Deportivo Sol", "Unión Central"];
@@ -26,13 +27,7 @@ export type PersistedDemoMatch = {
 
 export async function ensureDemoTournament(): Promise<{ ownerId: string; tournamentId: string }> {
   const supabase = getSupabaseAdmin();
-  const { data: workspace, error: workspaceError } = await supabase
-    .from("fmc_workspaces")
-    .select("id")
-    .eq("workspace_key", "primary")
-    .single();
-  if (workspaceError || !workspace) throw new Error("Could not load the shared workspace.");
-  const ownerId = workspace.id as string;
+  const ownerId = await getPrimaryWorkspaceId();
 
   const { error: tournamentUpsertError } = await supabase.from("tournaments").upsert({
     owner_id: ownerId,

@@ -1,6 +1,6 @@
 # Football_Manager_Cup
 
-PWA responsive para crear y conservar torneos deportivos. La fase actual conecta la vista de prueba con Supabase y comparte un único espacio de organización entre dispositivos que ingresen el mismo PIN.
+PWA responsive para crear y conservar torneos deportivos. La fase actual permite guardar torneos, administrar equipos y plantillas de hasta 25 jugadores, registrar participantes individuales, inscribirlos a un torneo y generar una liga a una vuelta con fechas, horas y cancha editables. Cada liga muestra una tabla de posiciones calculada con los resultados; en torneos por equipos también se pueden registrar y corregir los goleadores. Los datos se comparten en Supabase entre dispositivos que ingresen el mismo PIN. La vista de prueba está separada de la lista personal.
 
 ## Configuración local
 

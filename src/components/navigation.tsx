@@ -13,7 +13,15 @@ const links = [
   { label: "Historial", icon: HistoryIcon },
 ];
 
-export function Sidebar({ onOpenDemo, onHome }: { onOpenDemo: () => void; onHome: () => void }) {
+export type AuxiliarySection = "teams" | "participants" | "stats" | "history";
+
+export function Sidebar({ onOpenDemo, onCreateTournament, onListTournaments, onOpenSection, onHome }: {
+  onOpenDemo: () => void;
+  onCreateTournament: () => void;
+  onListTournaments: () => void;
+  onOpenSection: (section: AuxiliarySection) => void;
+  onHome: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -30,14 +38,20 @@ export function Sidebar({ onOpenDemo, onHome }: { onOpenDemo: () => void; onHome
             <a key={label} href={label === "Inicio" ? "#inicio" : `#${label.toLowerCase().replaceAll(" ", "-")}`} className={`side-link ${active ? "side-link-active" : ""}`} onClick={(event) => {
               setOpen(false);
               if (label === "Inicio") { event.preventDefault(); onHome(); }
-              if (label === "Crear torneo" || label === "Mis torneos") { event.preventDefault(); onOpenDemo(); }
+              if (label === "Crear torneo") { event.preventDefault(); onCreateTournament(); }
+              if (label === "Mis torneos") { event.preventDefault(); onListTournaments(); }
+              if (label === "Equipos y jugadores") { event.preventDefault(); onOpenSection("teams"); }
+              if (label === "Participantes") { event.preventDefault(); onOpenSection("participants"); }
+              if (label === "Estadísticas") { event.preventDefault(); onOpenSection("stats"); }
+              if (label === "Historial") { event.preventDefault(); onOpenSection("history"); }
             }}>
-              <Icon /> <span>{label}</span>{label === "Mis torneos" && <span className="nav-soon">PRONTO</span>}
+              <Icon /> <span>{label}</span>
             </a>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-rule" />
+          <button className="sidebar-demo-button" onClick={() => { setOpen(false); onOpenDemo(); }}>Ver torneo de muestra</button>
           <span className="version-tag">TU PRÓXIMA TEMPORADA<br/><strong>COMIENZA AQUÍ</strong></span>
           <span className="sidebar-version">FMC · TEMPORADA 01</span>
         </div>

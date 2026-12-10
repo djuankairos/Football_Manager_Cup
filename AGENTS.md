@@ -15,3 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Football Manager Cup: secrets and private data
+
+- Keep Supabase secret keys, `FMC_PIN_HASH`, `FMC_SESSION_SECRET`, and any future credentials in local environment files such as `.env.local`; never put real values in source code, chat, screenshots, logs, or Git.
+- Keep `.env.example` limited to variable names and safe placeholders. `.env.local` and other environment files stay ignored.
+- Do not commit private tournament exports, local database state, credential files, backups, or logs unless the user explicitly asks to share a specific artifact.
+- Before staging or pushing, check Git status and confirm sensitive files are ignored; inspect filenames and ignore rules without printing secret values.
