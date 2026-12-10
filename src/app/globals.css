@@ -74,6 +74,35 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .auxiliary-status { display: inline-flex; align-items: center; gap: 8px; color: #cbb277; font-size: 8px; letter-spacing: .13em; }
 .auxiliary-status .status-dot { width: 6px; height: 6px; }
 .auxiliary-card p { margin: 12px 0 0; color: #9aabc0; font-size: 11px; line-height: 1.7; }
+.statistics-heading { margin-bottom: 21px; }
+.statistics-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid rgba(240,160,160,.35); background: rgba(105,37,43,.17); color: #f0b2b2; font-size: 11px; }
+.statistics-error button { flex: 0 0 auto; border: 0; background: transparent; color: var(--gold); font-weight: 700; cursor: pointer; }
+.statistics-cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px; margin-bottom: 15px; }
+.statistics-card { position: relative; display: grid; align-content: start; min-height: 142px; padding: 16px 15px 14px; border: 1px solid rgba(232,236,242,.11); background: linear-gradient(140deg,rgba(29,65,109,.38),rgba(255,255,255,.025) 68%); }
+.statistics-card-icon { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 12px; border: 1px solid rgba(198,161,91,.32); border-radius: 50%; color: var(--gold); }
+.statistics-card-icon svg { width: 15px; height: 15px; }
+.statistics-ball { font-size: 12px; }
+.statistics-card-label { color: #8fa1b8; font-size: 8px; letter-spacing: .13em; }
+.statistics-card > strong { margin-top: 5px; color: #f1f3f6; font-size: 26px; font-weight: 400; letter-spacing: -.04em; }
+.statistics-card > strong i { color: #899ab0; font-size: 14px; font-style: normal; }
+.statistics-card > small { margin-top: 5px; color: #8293a9; font-size: 8px; line-height: 1.5; }
+.statistics-panel { margin-bottom: 15px; border: 1px solid rgba(232,236,242,.1); background: rgba(255,255,255,.02); }
+.statistics-panel .standings-scroll { min-height: 70px; }
+.statistics-panel .standings-table { min-width: 610px; }
+.statistics-panel .standings-table th, .statistics-panel .standings-table td { padding-inline: 12px; }
+.statistics-difference { display: block; margin-top: 2px; color: #8192a8; font-size: 7px; font-weight: 400; }
+.statistics-empty { display: grid; justify-items: center; padding: 30px 18px 32px; text-align: center; }
+.statistics-empty-icon { display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid rgba(198,161,91,.3); border-radius: 50%; color: var(--gold); }
+.statistics-empty-icon svg { width: 18px; height: 18px; }
+.statistics-empty h3 { margin: 12px 0 5px; color: #e8ecf2; font-size: 14px; font-weight: 400; }
+.statistics-empty p { max-width: 370px; margin: 0; color: #8b9cb0; font-size: 10px; line-height: 1.7; }
+.statistics-empty .secondary-button { display: inline-flex; align-items: center; gap: 8px; margin-top: 15px; }
+.statistics-empty .secondary-button svg { width: 13px; height: 13px; }
+.statistics-scorers { margin-top: 0; }
+.statistics-scorers li { grid-template-columns: 30px minmax(0,1fr) auto; }
+.statistics-scorers li strong { display: grid; gap: 3px; }
+.statistics-scorers li strong small { color: #8293a9; font-size: 8px; font-weight: 400; }
+.statistics-note { margin: 12px 0 0; color: #71839b; font-size: 9px; line-height: 1.6; }
 .team-error { margin-bottom: 14px; }
 .team-manager-grid { display: grid; grid-template-columns: minmax(250px,.82fr) minmax(0,1.18fr); align-items: start; gap: 16px; }
 .team-manager-column { display: grid; gap: 14px; }
@@ -425,6 +454,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .pin-page { padding: 26px 16px 58px; }
   .demo-content { padding: 17px 14px 20px; }
   .tournament-page { padding: 17px 14px 22px; }
+  .statistics-cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .statistics-card { min-height: 128px; padding: 13px 12px 11px; }
+  .statistics-card-icon { width: 27px; height: 27px; margin-bottom: 9px; }
+  .statistics-card > strong { font-size: 23px; }
+  .statistics-card > small { font-size: 7px; }
+  .statistics-empty { padding-inline: 13px; }
   .team-manager-grid { grid-template-columns: minmax(0,1fr); }
   .participant-layout { grid-template-columns: minmax(0,1fr); }
   .tournament-workspace-grid { grid-template-columns: minmax(0,1fr); }

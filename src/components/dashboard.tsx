@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { ArrowUpRightIcon, ChartIcon, GridIcon, PlusIcon, TrophyIcon, UsersIcon, UsersRoundIcon } from "@/components/icons";
 import { PinGate } from "@/components/pin-gate";
-import { Sidebar, type AuxiliarySection } from "@/components/navigation";
+import { Sidebar, type AuxiliarySection, type DashboardView } from "@/components/navigation";
 import { DemoTournament } from "@/components/demo-tournament";
 import { CreateTournament, MyTournaments } from "@/components/tournament-manager";
 import { TeamManager } from "@/components/team-manager";
 import { ParticipantsManager } from "@/components/participants-manager";
+import { StatisticsDashboard } from "@/components/statistics-dashboard";
 import { TournamentWorkspace } from "@/components/tournament-workspace";
 import type { TournamentSummary } from "@/components/tournament-manager";
 
@@ -22,7 +23,7 @@ const shortcuts = [
 
 export function Dashboard({ initialUnlocked }: { initialUnlocked: boolean }) {
   const [unlocked, setUnlocked] = useState(initialUnlocked);
-  const [activeView, setActiveView] = useState<"home" | "demo" | "create" | "tournaments" | "tournament" | AuxiliarySection>("home");
+  const [activeView, setActiveView] = useState<DashboardView>("home");
   const [selectedTournament, setSelectedTournament] = useState<TournamentSummary | null>(null);
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
   const openDemo = () => setActiveView("demo");
@@ -45,7 +46,7 @@ export function Dashboard({ initialUnlocked }: { initialUnlocked: boolean }) {
   const currentLabel = labels[activeView];
   return (
     <div className="app-shell" id="inicio">
-      <Sidebar onOpenDemo={openDemo} onCreateTournament={openCreate} onListTournaments={openTournaments} onOpenSection={openSection} onHome={goHome} />
+      <Sidebar activeView={activeView} onOpenDemo={openDemo} onCreateTournament={openCreate} onListTournaments={openTournaments} onOpenSection={openSection} onHome={goHome} />
       <main className="main-panel">
         <header className="topbar">
           <div className="breadcrumb"><span>ESPACIO PERSONAL</span><span className="breadcrumb-slash">/</span><strong>{currentLabel}</strong></div>
@@ -57,7 +58,8 @@ export function Dashboard({ initialUnlocked }: { initialUnlocked: boolean }) {
           activeView === "create" ? <CreateTournament onBack={goHome} onCreated={openTournaments} /> :
           activeView === "tournaments" ? <MyTournaments onBack={goHome} onCreate={openCreate} onOpenDemo={openDemo} onOpen={openTournament} /> :
           activeView === "tournament" && selectedTournament ? <TournamentWorkspace tournamentId={selectedTournament.id} onBack={openTournaments} /> :
-          activeView === "stats" || activeView === "history" ? <AuxiliaryPage section={auxiliaryContent[activeView]} onBack={goHome} /> :
+          activeView === "stats" ? <StatisticsDashboard onBack={goHome} /> :
+          activeView === "history" ? <AuxiliaryPage section={auxiliaryContent[activeView]} onBack={goHome} /> :
           <div className="dashboard-content">
           <section className="hero-card">
             <div className="hero-art" aria-hidden="true"><div className="hero-orbit hero-orbit-one"/><div className="hero-orbit hero-orbit-two"/><div className="hero-star">✳</div><div className="hero-star hero-star-small">✦</div><div className="hero-ball"><span /></div><div className="hero-art-caption">EST. MMXXIV&nbsp; · &nbsp;LA COMPETICIÓN COMIENZA</div></div>
@@ -95,10 +97,10 @@ export function Dashboard({ initialUnlocked }: { initialUnlocked: boolean }) {
         </div>}
       </main>
       <nav className="bottom-nav" aria-label="Navegación móvil">
-        <a href="#inicio" className="bottom-nav-item bottom-nav-active" onClick={(event) => { event.preventDefault(); goHome(); }}><GridIcon /><span>Inicio</span></a>
-        <a href="#mis-torneos" className="bottom-nav-item" onClick={(event) => { event.preventDefault(); openTournaments(); }}><TrophyIcon /><span>Torneos</span></a>
-        <a href="#equipos-y-jugadores" className="bottom-nav-item" onClick={(event) => { event.preventDefault(); openSection("teams"); }}><UsersIcon /><span>Equipos</span></a>
-        <a href="#estadísticas" className="bottom-nav-item" onClick={(event) => { event.preventDefault(); openSection("stats"); }}><ChartIcon /><span>Stats</span></a>
+        <a href="#inicio" className={`bottom-nav-item ${activeView === "home" ? "bottom-nav-active" : ""}`} aria-current={activeView === "home" ? "page" : undefined} onClick={(event) => { event.preventDefault(); goHome(); }}><GridIcon /><span>Inicio</span></a>
+        <a href="#mis-torneos" className={`bottom-nav-item ${["tournaments", "tournament", "create"].includes(activeView) ? "bottom-nav-active" : ""}`} aria-current={["tournaments", "tournament", "create"].includes(activeView) ? "page" : undefined} onClick={(event) => { event.preventDefault(); openTournaments(); }}><TrophyIcon /><span>Torneos</span></a>
+        <a href="#equipos-y-jugadores" className={`bottom-nav-item ${activeView === "teams" ? "bottom-nav-active" : ""}`} aria-current={activeView === "teams" ? "page" : undefined} onClick={(event) => { event.preventDefault(); openSection("teams"); }}><UsersIcon /><span>Equipos</span></a>
+        <a href="#estadísticas" className={`bottom-nav-item ${activeView === "stats" ? "bottom-nav-active" : ""}`} aria-current={activeView === "stats" ? "page" : undefined} onClick={(event) => { event.preventDefault(); openSection("stats"); }}><ChartIcon /><span>Stats</span></a>
       </nav>
     </div>
   );

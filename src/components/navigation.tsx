@@ -4,18 +4,20 @@ import { useState } from "react";
 import { ChartIcon, GridIcon, HistoryIcon, MenuIcon, TrophyIcon, UsersIcon, UsersRoundIcon } from "@/components/icons";
 
 const links = [
-  { label: "Inicio", icon: GridIcon, active: true },
-  { label: "Crear torneo", icon: TrophyIcon },
-  { label: "Mis torneos", icon: GridIcon },
-  { label: "Equipos y jugadores", icon: UsersIcon },
-  { label: "Participantes", icon: UsersRoundIcon },
-  { label: "Estadísticas", icon: ChartIcon },
-  { label: "Historial", icon: HistoryIcon },
+  { label: "Inicio", icon: GridIcon, view: "home" },
+  { label: "Crear torneo", icon: TrophyIcon, view: "create" },
+  { label: "Mis torneos", icon: GridIcon, view: "tournaments" },
+  { label: "Equipos y jugadores", icon: UsersIcon, view: "teams" },
+  { label: "Participantes", icon: UsersRoundIcon, view: "participants" },
+  { label: "Estadísticas", icon: ChartIcon, view: "stats" },
+  { label: "Historial", icon: HistoryIcon, view: "history" },
 ];
 
 export type AuxiliarySection = "teams" | "participants" | "stats" | "history";
+export type DashboardView = "home" | "demo" | "create" | "tournaments" | "tournament" | AuxiliarySection;
 
-export function Sidebar({ onOpenDemo, onCreateTournament, onListTournaments, onOpenSection, onHome }: {
+export function Sidebar({ activeView, onOpenDemo, onCreateTournament, onListTournaments, onOpenSection, onHome }: {
+  activeView: DashboardView;
   onOpenDemo: () => void;
   onCreateTournament: () => void;
   onListTournaments: () => void;
@@ -28,14 +30,15 @@ export function Sidebar({ onOpenDemo, onCreateTournament, onListTournaments, onO
       <button className="mobile-menu" aria-label="Abrir navegación" aria-expanded={open} onClick={() => setOpen(!open)}><MenuIcon /></button>
       {open && <button className="nav-scrim" aria-label="Cerrar navegación" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
-        <a className="brand sidebar-brand" href="#inicio">
+        <a className="brand sidebar-brand" href="#inicio" onClick={(event) => { event.preventDefault(); onHome(); }}>
           <span className="brand-mark"><TrophyIcon /></span>
           <span className="brand-words"><strong>FOOTBALL</strong><span>MANAGER CUP</span></span>
         </a>
         <div className="nav-label">MENÚ PRINCIPAL</div>
         <nav aria-label="Navegación principal" className="side-links">
-          {links.map(({ label, icon: Icon, active }) => (
-            <a key={label} href={label === "Inicio" ? "#inicio" : `#${label.toLowerCase().replaceAll(" ", "-")}`} className={`side-link ${active ? "side-link-active" : ""}`} onClick={(event) => {
+          {links.map(({ label, icon: Icon, view }) => {
+            const active = activeView === view || (view === "tournaments" && activeView === "tournament");
+            return <a key={label} href={label === "Inicio" ? "#inicio" : `#${label.toLowerCase().replaceAll(" ", "-")}`} className={`side-link ${active ? "side-link-active" : ""}`} aria-current={active ? "page" : undefined} onClick={(event) => {
               setOpen(false);
               if (label === "Inicio") { event.preventDefault(); onHome(); }
               if (label === "Crear torneo") { event.preventDefault(); onCreateTournament(); }
@@ -46,8 +49,8 @@ export function Sidebar({ onOpenDemo, onCreateTournament, onListTournaments, onO
               if (label === "Historial") { event.preventDefault(); onOpenSection("history"); }
             }}>
               <Icon /> <span>{label}</span>
-            </a>
-          ))}
+            </a>;
+          })}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-rule" />
