@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { hasValidSession, isSameOriginRequest } from "@/lib/server/session";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { getPrimaryWorkspaceId } from "@/lib/server/workspace";
+import { generateRoundRobinFixtures } from "@/lib/competition/round-robin";
+import { drawBalancedGroups } from "@/lib/competition/group-draw";
 
 export const runtime = "nodejs";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,7 +17,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/tournam
     const ownerId = await getPrimaryWorkspaceId();
     const admin = getSupabaseAdmin();
     const [tournamentResult, matchesResult] = await Promise.all([
-      admin.from("tournaments").select("id,name,sport,participant_mode,format_key,status").eq("id", id).eq("owner_id", ownerId).maybeSingle(),
+      admin.from("tournaments").select("id,name,sport,participant_mode,format_key,format_config,status").eq("id", id).eq("owner_id", ownerId).maybeSingle(),
       admin.from("tournament_matches").select("id,round_number,date_label,home_team_name,away_team_name,home_score,away_score,home_entry_id,away_entry_id,scheduled_at,venue").eq("tournament_id", id).eq("owner_id", ownerId).order("round_number").order("scheduled_at", { ascending: true, nullsFirst: true }),
     ]);
     if (tournamentResult.error || matchesResult.error) throw new Error("Could not load fixtures.");
@@ -68,11 +70,13 @@ export async function POST(request: Request, context: RouteContext<"/api/tournam
   try {
     const ownerId = await getPrimaryWorkspaceId();
     const admin = getSupabaseAdmin();
-    const { data: tournament, error: tournamentError } = await admin.from("tournaments").select("id,name,owner_id,participant_mode,format_key,status").eq("id", id).eq("owner_id", ownerId).maybeSingle();
+    const { data: tournament, error: tournamentError } = await admin.from("tournaments").select("id,name,owner_id,participant_mode,format_key,format_config,status").eq("id", id).eq("owner_id", ownerId).maybeSingle();
     if (tournamentError) throw new Error("Could not verify tournament.");
     if (!tournament) return NextResponse.json({ error: "No encontramos ese torneo." }, { status: 404 });
     if (tournament.status === "completed" || tournament.status === "archived") return NextResponse.json({ error: "No puedes programar partidos en un torneo finalizado o archivado." }, { status: 409 });
-    if (tournament.format_key !== "league") return NextResponse.json({ error: "El calendario automático de esta etapa está disponible para Liga todos contra todos." }, { status: 422 });
+    if (tournament.format_key !== "league" && tournament.format_key !== "league_home_away" && tournament.format_key !== "groups") {
+      return NextResponse.json({ error: "Este formato todavía no tiene generación automática de calendario." }, { status: 422 });
+    }
 
     const { count, error: matchCountError } = await admin.from("tournament_matches").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("owner_id", ownerId);
     if (matchCountError) throw new Error("Could not check existing matches.");
@@ -110,40 +114,58 @@ export async function POST(request: Request, context: RouteContext<"/api/tournam
       return { ...item, name: displayName };
     });
 
-    const rotating: ({ entryId: string; name: string } | null)[] = [...competitors];
-    if (rotating.length % 2 === 1) rotating.push(null);
-    const totalRounds = rotating.length - 1;
-    const roundSize = rotating.length / 2;
-    const matches = [];
-    for (let round = 0; round < totalRounds; round++) {
-      let matchSlot = 0;
-      for (let slot = 0; slot < roundSize; slot++) {
-        const first = rotating[slot];
-        const second = rotating[rotating.length - 1 - slot];
-        if (!first || !second) continue;
-        const home = (round + slot) % 2 === 0 ? first : second;
-        const away = (round + slot) % 2 === 0 ? second : first;
-        const kickoff = new Date(startsAt + round * (daysBetweenRounds as number) * DAY_MS + matchSlot * (minutesBetweenMatches as number) * 60_000).toISOString();
-        matchSlot += 1;
-        matches.push({
-          owner_id: ownerId,
-          tournament_id: id,
-          round_number: round + 1,
-          date_label: `Jornada ${round + 1}`,
-          home_team_name: home.name,
-          away_team_name: away.name,
-          home_entry_id: home.entryId,
-          away_entry_id: away.entryId,
-          scheduled_at: kickoff,
-          venue: venue || null,
-        });
+    const legs = tournament.format_key === "league_home_away" ? 2 : 1;
+    let fixtures: { round: number; home: typeof competitors[number]; away: typeof competitors[number]; groupLabel?: string }[];
+    if (tournament.format_key === "groups") {
+      const config = tournament.format_config as { group_count?: unknown };
+      const groupCount = config.group_count;
+      if (!Number.isInteger(groupCount) || (groupCount as number) < 2 || (groupCount as number) > 16) {
+        return NextResponse.json({ error: "Este torneo no tiene un número de grupos válido." }, { status: 409 });
       }
-      const fixed = rotating[0];
-      if (!fixed) throw new Error("Round-robin rotation became invalid.");
-      const remainder = rotating.slice(1);
-      remainder.unshift(remainder.pop()!);
-      rotating.splice(0, rotating.length, fixed, ...remainder);
+      if ((groupCount as number) > Math.floor(competitors.length / 2)) {
+        return NextResponse.json({ error: "Agrega más participantes para que cada grupo tenga al menos dos." }, { status: 409 });
+      }
+
+      const groups = drawBalancedGroups(competitors, groupCount as number);
+      const assignmentResults = await Promise.all(groups.map((group) => admin.from("tournament_entries")
+        .update({ group_label: group.label })
+        .eq("owner_id", ownerId)
+        .eq("tournament_id", id)
+        .in("id", group.competitors.map((competitor) => competitor.entryId))));
+      if (assignmentResults.some((result) => result.error)) throw new Error("Could not save group assignments.");
+
+      fixtures = groups.flatMap((group) => generateRoundRobinFixtures(group.competitors, 1)
+        .map((fixture) => ({ ...fixture, groupLabel: group.label })));
+    } else {
+      fixtures = generateRoundRobinFixtures(competitors, legs);
     }
+
+    const fixtureIndexes = new Map<number, number>();
+    const matches = fixtures.map((fixture) => {
+      const roundFixtureIndex = fixtureIndexes.get(fixture.round) ?? 0;
+      fixtureIndexes.set(fixture.round, roundFixtureIndex + 1);
+      const kickoff = new Date(
+        startsAt + (fixture.round - 1) * (daysBetweenRounds as number) * DAY_MS + roundFixtureIndex * (minutesBetweenMatches as number) * 60_000,
+      ).toISOString();
+      const roundsPerLeg = competitors.length % 2 === 0 ? competitors.length - 1 : competitors.length;
+      const legLabel = legs === 2 ? ` · ${fixture.round <= roundsPerLeg ? "Ida" : "Vuelta"}` : "";
+      const jornada = legs === 2 && fixture.round > roundsPerLeg ? fixture.round - roundsPerLeg : fixture.round;
+      const dateLabel = fixture.groupLabel
+        ? `${fixture.groupLabel} · Jornada ${fixture.round}`
+        : `Jornada ${jornada}${legLabel}`;
+      return {
+        owner_id: ownerId,
+        tournament_id: id,
+        round_number: fixture.round,
+        date_label: dateLabel,
+        home_team_name: fixture.home.name,
+        away_team_name: fixture.away.name,
+        home_entry_id: fixture.home.entryId,
+        away_entry_id: fixture.away.entryId,
+        scheduled_at: kickoff,
+        venue: venue || null,
+      };
+    });
 
     const { data: created, error: insertError } = await admin.from("tournament_matches").insert(matches).select("id");
     if (insertError || !created) throw new Error("Could not create matches.");

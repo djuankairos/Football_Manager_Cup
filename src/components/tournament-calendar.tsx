@@ -19,7 +19,7 @@ type Match = {
 };
 type PlayerOption = { id: string; full_name: string; jersey_number: number | null; position: string | null };
 type Goal = { id: string; entry_id: string; player_id: string | null; player_name: string; minute: number | null };
-type Tournament = { id: string; name: string; sport: string; participant_mode: "teams" | "individuals"; format_key: string; status: string };
+type Tournament = { id: string; name: string; sport: string; participant_mode: "teams" | "individuals"; format_key: string; format_config: { group_count?: number; qualifiers_per_group?: number }; status: string };
 type Props = { tournamentId: string; tournamentName: string; sport: string; formatKey: string; onBack: () => void };
 type Standing = { name: string; played: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; points: number };
 type ScorerStanding = { key: string; name: string; goals: number };
@@ -40,6 +40,17 @@ function calculateStandings(matches: Match[]): Standing[] {
     else { home.drawn += 1; home.points += 1; away.drawn += 1; away.points += 1; }
   }
   return [...table.values()].sort((a, b) => b.points - a.points || (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst) || b.goalsFor - a.goalsFor || a.name.localeCompare(b.name, "es"));
+}
+
+function getMatchGroupLabel(match: Match): string | null {
+  return /^(Grupo [A-P]) ·/.exec(match.date_label)?.[1] ?? null;
+}
+
+function StandingsTable({ standings, competitorLabel, qualifierCount }: { standings: Standing[]; competitorLabel: string; qualifierCount?: number }) {
+  return <>
+    <div className="standings-scroll"><table className="standings-table"><thead><tr><th scope="col">POS</th><th scope="col" className="team-col">{competitorLabel}</th><th scope="col">PJ</th><th scope="col">G</th><th scope="col">E</th><th scope="col">P</th><th scope="col">GF</th><th scope="col">GC</th><th scope="col">DG</th><th scope="col">PTS</th>{qualifierCount ? <th scope="col">CLASIFICA</th> : null}</tr></thead><tbody>{standings.map((row, index) => { const difference = row.goalsFor - row.goalsAgainst; return <tr key={row.name}><td><span className="position-number">{String(index + 1).padStart(2, "0")}</span></td><th scope="row" className="team-name-cell"><span className="team-crest">{row.name.split(" ").slice(0,2).map((part) => part[0]).join("")}</span><span>{row.name}</span></th><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td className={difference > 0 ? "positive-difference" : difference < 0 ? "negative-difference" : ""}>{difference > 0 ? `+${difference}` : difference}</td><td className="points-cell">{row.points}</td>{qualifierCount ? <td>{index < qualifierCount ? <span className="qualification-badge">Clasifica</span> : "—"}</td> : null}</tr>; })}</tbody></table></div>
+    <div className="standings-legend"><span>PJ partidos · GF a favor · GC en contra · DG diferencia · PTS puntos</span><span>Empates 1 · Victorias 3</span></div>
+  </>;
 }
 
 function calculateScorers(matches: Match[]): ScorerStanding[] {
@@ -170,23 +181,27 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
   const matchCount = matches.length;
   const playedCount = matches.filter((match) => match.home_score !== null && match.away_score !== null).length;
   const standings = calculateStandings(matches);
+  const groupLabels = [...new Set(matches.map(getMatchGroupLabel).filter((label): label is string => label !== null))].sort();
+  const standingsByGroup = groupLabels.map((label) => ({
+    label,
+    standings: calculateStandings(matches.filter((match) => getMatchGroupLabel(match) === label)),
+  }));
   const scorers = calculateScorers(matches);
   return <section className="tournament-page" aria-labelledby="calendar-title">
     <button className="demo-back" onClick={onBack}>← <span>Volver al torneo</span></button>
     <div className="tournament-page-heading"><span className="section-kicker">{sport} · PROGRAMACIÓN</span><h1 id="calendar-title">Calendario de <em>{title}</em></h1><p>Programa las jornadas y administra la fecha, hora, cancha y resultado de cada partido.</p></div>
     {error && <p className="tournament-form-error team-error" role="alert">{error}</p>}
-    {loading ? <p className="demo-loading" role="status">Cargando calendario…</p> : !hasMatches ? formatKey === "league" ? <form className="tournament-form schedule-create-form" onSubmit={generateCalendar}>
-      <div className="schedule-form-intro"><span className="section-kicker">GENERACIÓN AUTOMÁTICA</span><h2>Liga a una vuelta</h2><p>Todos juegan contra todos una vez. Si el número de equipos es impar, cada jornada tendrá un equipo libre.</p></div>
+    {loading ? <p className="demo-loading" role="status">Cargando calendario…</p> : !hasMatches ? formatKey === "league" || formatKey === "league_home_away" || formatKey === "groups" ? <form className="tournament-form schedule-create-form" onSubmit={generateCalendar}>
+      <div className="schedule-form-intro"><span className="section-kicker">GENERACIÓN AUTOMÁTICA</span><h2>{formatKey === "groups" ? "Fase de grupos" : formatKey === "league_home_away" ? "Liga a dos vueltas" : "Liga a una vuelta"}</h2><p>{formatKey === "groups" ? `Se sortearán ${tournament?.format_config.group_count ?? "los"} grupos equilibrados. Cada grupo jugará todos contra todos una vez; los primeros ${tournament?.format_config.qualifiers_per_group ?? "clasificados"} puestos se marcarán en cada tabla.` : formatKey === "league_home_away" ? "Cada pareja juega dos veces, alternando quién hace de local. Si hay un número impar, cada jornada tendrá un equipo libre." : "Todos juegan contra todos una vez. Si hay un número impar, cada jornada tendrá un equipo libre."}</p></div>
       <div className="tournament-form-row"><label className="tournament-field"><span>Fecha del primer partido</span><input aria-label="Fecha del primer partido" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></label><label className="tournament-field"><span>Hora del primer partido</span><input aria-label="Hora del primer partido" type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} required /></label></div>
       <div className="tournament-form-row"><label className="tournament-field"><span>Días entre jornadas</span><input type="number" min="0" max="60" value={daysBetweenRounds} onChange={(event) => setDaysBetweenRounds(event.target.value)} required /></label><label className="tournament-field"><span>Minutos entre partidos de la jornada</span><input type="number" min="30" max="360" step="15" value={minutesBetweenMatches} onChange={(event) => setMinutesBetweenMatches(event.target.value)} required /></label></div>
       <label className="tournament-field"><span>Cancha o lugar (opcional)</span><input value={venue} onChange={(event) => setVenue(event.target.value)} maxLength={100} placeholder="Ej. Cancha del barrio" /></label>
-      <div className="tournament-form-footer"><p>Se conserva el calendario una vez creado para proteger los resultados. Podrás editar cada partido después.</p><button className="primary-button" type="submit" disabled={saving}><PlusIcon /> {saving ? "Programando…" : "Generar calendario"} <ArrowUpRightIcon /></button></div>
+      <div className="tournament-form-footer"><p>El sorteo y el calendario quedan guardados una vez creados. Podrás editar fecha, hora, cancha y resultados después.</p><button className="primary-button" type="submit" disabled={saving}><PlusIcon /> {saving ? "Programando…" : formatKey === "groups" ? "Sortear grupos y generar calendario" : "Generar calendario"} <ArrowUpRightIcon /></button></div>
     </form> : <div className="auxiliary-card"><span className="auxiliary-status"><span className="status-dot" /> FORMATO EN PREPARACIÓN</span><p>La generación automática de esta etapa está habilitada para liga todos contra todos. Este torneo usa otro formato; su calendario se agregará en una siguiente actualización.</p></div> : <>
       <div className="schedule-summary"><div><span className="section-kicker">CALENDARIO GUARDADO</span><strong>{playedCount} <i>/</i> {matchCount} <small>partidos jugados</small></strong></div><span>Los cambios se sincronizan con Supabase.</span></div>
       <section className="demo-panel schedule-standings" aria-labelledby="schedule-standings-title">
-        <div className="demo-panel-heading"><div><span className="section-kicker">LIGA · CLASIFICACIÓN</span><h2 id="schedule-standings-title">Tabla de posiciones</h2></div><span className="fixtures-count">{standings.length} inscritos</span></div>
-        <div className="standings-scroll"><table className="standings-table"><thead><tr><th scope="col">POS</th><th scope="col" className="team-col">{tournament?.participant_mode === "teams" ? "EQUIPO" : "PARTICIPANTE"}</th><th scope="col">PJ</th><th scope="col">G</th><th scope="col">E</th><th scope="col">P</th><th scope="col">GF</th><th scope="col">GC</th><th scope="col">DG</th><th scope="col">PTS</th></tr></thead><tbody>{standings.map((row, index) => { const difference = row.goalsFor - row.goalsAgainst; return <tr key={row.name}><td><span className="position-number">{String(index + 1).padStart(2, "0")}</span></td><th scope="row" className="team-name-cell"><span className="team-crest">{row.name.split(" ").slice(0,2).map((part) => part[0]).join("")}</span><span>{row.name}</span></th><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td className={difference > 0 ? "positive-difference" : difference < 0 ? "negative-difference" : ""}>{difference > 0 ? `+${difference}` : difference}</td><td className="points-cell">{row.points}</td></tr>; })}</tbody></table></div>
-        <div className="standings-legend"><span>PJ partidos · GF a favor · GC en contra · DG diferencia · PTS puntos</span><span>Empates 1 · Victorias 3</span></div>
+        <div className="demo-panel-heading"><div><span className="section-kicker">{formatKey === "groups" ? "FASE DE GRUPOS · CLASIFICACIÓN" : "LIGA · CLASIFICACIÓN"}</span><h2 id="schedule-standings-title">{formatKey === "groups" ? "Tablas por grupo" : "Tabla de posiciones"}</h2></div><span className="fixtures-count">{standings.length} inscritos</span></div>
+        {formatKey === "groups" ? standingsByGroup.map((group) => <div className="standings-group" key={group.label}><h3>{group.label}</h3><StandingsTable standings={group.standings} competitorLabel={tournament?.participant_mode === "teams" ? "EQUIPO" : "PARTICIPANTE"} qualifierCount={tournament?.format_config.qualifiers_per_group} /></div>) : <StandingsTable standings={standings} competitorLabel={tournament?.participant_mode === "teams" ? "EQUIPO" : "PARTICIPANTE"} />}
       </section>
       {tournament?.participant_mode === "teams" && <section className="schedule-top-scorers" aria-labelledby="top-scorers-title"><div className="schedule-top-scorers-heading"><div><span className="section-kicker">ESTADÍSTICA INDIVIDUAL</span><h2 id="top-scorers-title">Tabla de goleadores</h2></div><span>{scorers.length} anotadores</span></div>{scorers.length ? <ol>{scorers.map((scorer, index) => <li key={scorer.key}><span className="scorer-rank">{String(index + 1).padStart(2, "0")}</span><strong>{scorer.name}</strong><span>{scorer.goals} {scorer.goals === 1 ? "gol" : "goles"}</span></li>)}</ol> : <p>Cuando registres autores de goles en los partidos, aquí aparecerá la clasificación.</p>}</section>}
       <div className="schedule-match-list">{matches.map((match) => {

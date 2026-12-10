@@ -6,7 +6,7 @@ import { TournamentCalendar } from "@/components/tournament-calendar";
 
 type TeamOption = { id: string; name: string; short_name: string | null; primary_color: string; secondary_color: string; players: { id: string }[] };
 type ParticipantOption = { id: string; name: string; participant_type: string };
-type TournamentDetails = { id: string; name: string; sport: string; participant_mode: "teams" | "individuals"; format_key: string; status: string };
+type TournamentDetails = { id: string; name: string; sport: string; participant_mode: "teams" | "individuals"; format_key: string; format_config: { group_count?: number; qualifiers_per_group?: number }; status: string };
 type Entry = { id: string; team_id?: string; participant_id?: string; team?: TeamOption | null; participant?: ParticipantOption | null };
 type LoadResult = { tournament?: TournamentDetails; entries?: Entry[]; available?: (TeamOption | ParticipantOption)[]; error?: string };
 
@@ -75,5 +75,5 @@ export function TournamentWorkspace({ tournamentId, onBack }: { tournamentId: st
   </section>;
 }
 
-function formatLabel(format: string): string { return ({ league: "Liga todos contra todos", single_elimination: "Eliminación directa", groups: "Fase de grupos" } as Record<string, string>)[format] ?? "Formato personalizado"; }
+function formatLabel(format: string): string { return ({ league: "Liga a una vuelta", league_home_away: "Liga a dos vueltas · ida y vuelta", single_elimination: "Eliminación directa", groups: "Fase de grupos" } as Record<string, string>)[format] ?? "Formato personalizado"; }
 function participantLabel(type: string): string { return ({ person: "Persona", marble: "Canica", car: "Carro", racer: "Corredor", custom: "Personalizado" } as Record<string, string>)[type] ?? "Participante"; }

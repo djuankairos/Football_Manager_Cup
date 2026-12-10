@@ -20,8 +20,8 @@ type TournamentFormProps = {
 };
 
 const formats = [
-  { value: "league", label: "Liga todos contra todos" },
-  { value: "single_elimination", label: "Eliminación directa" },
+  { value: "league", label: "Liga a una vuelta" },
+  { value: "league_home_away", label: "Liga a dos vueltas · ida y vuelta" },
   { value: "groups", label: "Fase de grupos" },
 ];
 
@@ -31,6 +31,8 @@ export function CreateTournament({ onBack, onCreated }: TournamentFormProps) {
   const [customSport, setCustomSport] = useState("");
   const [participantMode, setParticipantMode] = useState<"teams" | "individuals">("teams");
   const [formatKey, setFormatKey] = useState("league");
+  const [groupCount, setGroupCount] = useState("4");
+  const [qualifiersPerGroup, setQualifiersPerGroup] = useState("2");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -45,10 +47,13 @@ export function CreateTournament({ onBack, onCreated }: TournamentFormProps) {
     setSaving(true);
     setError("");
     try {
+      const formatConfig = formatKey === "groups"
+        ? { group_count: Number(groupCount), qualifiers_per_group: Number(qualifiersPerGroup) }
+        : {};
       const response = await fetch("/api/tournaments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, sport: selectedSport, participantMode, formatKey }),
+        body: JSON.stringify({ name, sport: selectedSport, participantMode, formatKey, formatConfig }),
       });
       const result = await response.json() as { error?: string; tournament?: TournamentSummary };
       if (!response.ok || !result.tournament) {
@@ -112,6 +117,17 @@ export function CreateTournament({ onBack, onCreated }: TournamentFormProps) {
             {formats.map((format) => <option key={format.value} value={format.value}>{format.label}</option>)}
           </select>
         </label>
+
+        {formatKey === "groups" && <div className="tournament-form-row">
+          <label className="tournament-field">
+            <span>Número de grupos</span>
+            <input type="number" min="2" max="16" value={groupCount} onChange={(event) => setGroupCount(event.target.value)} required />
+          </label>
+          <label className="tournament-field">
+            <span>Clasificados por grupo</span>
+            <input type="number" min="1" max="8" value={qualifiersPerGroup} onChange={(event) => setQualifiersPerGroup(event.target.value)} required />
+          </label>
+        </div>}
 
         {error && <p className="tournament-form-error" role="alert">{error}</p>}
         <div className="tournament-form-footer">
@@ -188,5 +204,5 @@ export function MyTournaments({ onBack, onCreate, onOpenDemo, onOpen }: { onBack
 }
 
 function formatLabel(format: string): string {
-  return formats.find((item) => item.value === format)?.label ?? "Formato personalizado";
+  return formats.find((item) => item.value === format)?.label ?? (format === "single_elimination" ? "Eliminación directa" : "Formato personalizado");
 }

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:competition": "node --experimental-strip-types --test scripts/round-robin.test.mjs",
     "setup:pin": "node scripts/generate-pin-hash.mjs"
   },
   "dependencies": {

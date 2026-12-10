@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Inicia sesión para crear un torneo." }, { status: 401 });
   }
 
-  let body: { name?: unknown; sport?: unknown; participantMode?: unknown; formatKey?: unknown };
+  let body: { name?: unknown; sport?: unknown; participantMode?: unknown; formatKey?: unknown; formatConfig?: unknown };
   try {
     body = await request.json() as typeof body;
   } catch {
@@ -65,8 +65,27 @@ export async function POST(request: Request) {
   if (participantMode !== "teams" && participantMode !== "individuals") {
     return NextResponse.json({ error: "El tipo de competencia no es válido." }, { status: 400 });
   }
-  if (formatKey !== "league" && formatKey !== "single_elimination" && formatKey !== "groups") {
+  if (formatKey !== "league" && formatKey !== "league_home_away" && formatKey !== "groups") {
     return NextResponse.json({ error: "El formato elegido no es válido." }, { status: 400 });
+  }
+
+  let formatConfig: { group_count?: number; qualifiers_per_group?: number } = {};
+  if (formatKey === "groups") {
+    const input = body.formatConfig;
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return NextResponse.json({ error: "Configura los grupos y sus clasificados." }, { status: 400 });
+    }
+    const config = input as Record<string, unknown>;
+    if (!Number.isInteger(config.group_count) || (config.group_count as number) < 2 || (config.group_count as number) > 16) {
+      return NextResponse.json({ error: "El número de grupos debe estar entre 2 y 16." }, { status: 400 });
+    }
+    if (!Number.isInteger(config.qualifiers_per_group) || (config.qualifiers_per_group as number) < 1 || (config.qualifiers_per_group as number) > 8) {
+      return NextResponse.json({ error: "Los clasificados por grupo deben estar entre 1 y 8." }, { status: 400 });
+    }
+    formatConfig = {
+      group_count: config.group_count as number,
+      qualifiers_per_group: config.qualifiers_per_group as number,
+    };
   }
 
   try {
@@ -79,7 +98,7 @@ export async function POST(request: Request) {
         sport,
         participant_mode: participantMode,
         format_key: formatKey,
-        format_config: {},
+        format_config: formatConfig,
         status: "draft",
       })
       .select("id,name,sport,participant_mode,format_key,status,starts_at,created_at")

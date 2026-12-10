@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { ensureDemoTournament, getDemoMatches } from "@/lib/server/demo-tournament";
+import { getDemoMatchWithScore, getDemoMatches } from "@/lib/server/demo-tournament";
 import { hasValidSession, isSameOriginRequest } from "@/lib/server/session";
-import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 
 export const runtime = "nodejs";
 
@@ -39,31 +38,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Marcador no válido." }, { status: 400 });
   }
 
-  try {
-    const supabase = getSupabaseAdmin();
-    const { ownerId, tournamentId } = await ensureDemoTournament();
-    const { data, error } = await supabase.from("tournament_matches")
-      .update({ home_score: homeGoals as number, away_score: awayGoals as number })
-      .eq("id", id)
-      .eq("owner_id", ownerId)
-      .eq("tournament_id", tournamentId)
-      .select("id,round_number,date_label,home_team_name,away_team_name,home_score,away_score")
-      .single();
-    if (error || !data) {
-      return NextResponse.json({ error: "No se pudo guardar el resultado." }, { status: 500 });
-    }
-    return NextResponse.json({
-      match: {
-        id: data.id,
-        round: data.round_number,
-        date: data.date_label,
-        home: data.home_team_name,
-        away: data.away_team_name,
-        homeGoals: data.home_score,
-        awayGoals: data.away_score,
-      },
-    }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json({ error: "No se pudo guardar el resultado en Supabase." }, { status: 503 });
-  }
+  const match = getDemoMatchWithScore(id, homeGoals as number, awayGoals as number);
+  if (!match) return NextResponse.json({ error: "Ese partido de muestra no existe." }, { status: 404 });
+  return NextResponse.json({ match }, { headers: { "Cache-Control": "no-store" } });
 }

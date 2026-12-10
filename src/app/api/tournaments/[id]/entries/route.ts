@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/tournam
     const ownerId = await getPrimaryWorkspaceId();
     const admin = getSupabaseAdmin();
     const { data: tournament, error: tournamentError } = await admin.from("tournaments")
-      .select("id,name,sport,participant_mode,format_key,status")
+      .select("id,name,sport,participant_mode,format_key,format_config,status")
       .eq("id", id).eq("owner_id", ownerId).maybeSingle();
     if (tournamentError) throw new Error("Could not load tournament.");
     if (!tournament) return NextResponse.json({ error: "No encontramos ese torneo." }, { status: 404 });

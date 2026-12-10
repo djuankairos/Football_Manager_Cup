@@ -136,12 +136,13 @@ export function DemoTournament({ onBack }: { onBack: () => void }) {
           <div className="demo-eyebrow"><span className="status-dot" /> TORNEO DE EJEMPLO · SOLO DEMOSTRACIÓN</div>
           <h1 id="demo-title">Copa <em>Nocturna</em></h1>
           <p className="demo-subtitle">Fútbol 5 <span>·</span> Liga a una vuelta <span>·</span> Grupo único</p>
+          <p className="demo-subtitle">Muestra interactiva: los marcadores editados aquí son temporales y no se guardan en tus torneos.</p>
         </div>
         <div className="demo-season-mark"><TrophyIcon /><span>FMC<br/><strong>2026</strong></span></div>
       </div>
 
       {loadError && <div className="demo-load-error" role="alert">{loadError} <button onClick={() => window.location.reload()}>Reintentar</button></div>}
-      {loading && <p className="demo-loading" role="status">Cargando la información sincronizada del torneo…</p>}
+      {loading && <p className="demo-loading" role="status">Cargando el torneo de muestra…</p>}
       <div className="demo-metrics">
         <article className="demo-metric"><span>EQUIPOS</span><strong>04</strong><small>competidores</small></article>
         <article className="demo-metric"><span>PARTIDOS</span><strong>{String(games.length).padStart(2, "0")}</strong><small>todos contra todos</small></article>

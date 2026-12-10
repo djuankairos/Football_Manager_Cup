@@ -158,6 +158,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .schedule-edit-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 9px; }
 .schedule-edit-actions .secondary-button, .schedule-edit-actions .primary-button { min-height: 38px; margin: 0; }
 .schedule-standings { margin-bottom: 15px; }
+.standings-group + .standings-group { margin-top: 24px; border-top: 1px solid rgba(232,236,242,.08); padding-top: 18px; }
+.standings-group h3 { margin: 0 14px 8px; color: var(--gold); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.qualification-badge { display: inline-block; padding: 4px 7px; border: 1px solid rgba(198,161,91,.35); border-radius: 99px; color: #e7c981; font-size: 8px; text-transform: uppercase; }
 .schedule-top-scorers { margin-bottom: 15px; border: 1px solid rgba(232,236,242,.1); background: rgba(255,255,255,.02); }
 .schedule-top-scorers-heading { display: flex; align-items: center; justify-content: space-between; min-height: 63px; padding: 10px 15px; border-bottom: 1px solid rgba(232,236,242,.09); }
 .schedule-top-scorers-heading h2 { margin: 5px 0 0; color: #edf0f4; font-size: 15px; font-weight: 400; }
