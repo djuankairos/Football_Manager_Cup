@@ -86,6 +86,7 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
   const [goalMinute, setGoalMinute] = useState("");
   const [goalSaving, setGoalSaving] = useState(false);
   const [clockMatchId, setClockMatchId] = useState<string | null>(null);
+  const [clockOpen, setClockOpen] = useState(false);
   const hasMatches = matches.length > 0;
 
   const loadMatches = useCallback(async () => {
@@ -217,10 +218,13 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
             <div className="schedule-edit-actions"><button className="secondary-button" type="button" onClick={() => setEditingId(null)}>Cancelar</button><button className="primary-button" type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar cambios"}</button></div>
           </form> : <div className="schedule-match-footer"><span>{match.venue || "Cancha sin asignar"}</span><button type="button" onClick={() => beginEdit(match)}>{match.home_score === null ? "Editar / registrar resultado" : "Editar partido"} <ArrowUpRightIcon /></button></div>}
           <div className="match-clock-block">
-            <button className="match-clock-toggle" type="button" aria-expanded={clockMatchId === match.id} onClick={() => setClockMatchId((current) => current === match.id ? null : match.id)}>
-              {clockMatchId === match.id ? "Cerrar reloj" : "Abrir reloj de partido"}
+            <button className="match-clock-toggle" type="button" aria-expanded={clockMatchId === match.id && clockOpen} onClick={() => {
+              if (clockMatchId === match.id) setClockOpen((open) => !open);
+              else { setClockMatchId(match.id); setClockOpen(true); }
+            }}>
+              {clockMatchId === match.id && clockOpen ? "Cerrar reloj" : "Abrir reloj de partido"}
             </button>
-            {clockMatchId === match.id && <MatchClock />}
+            {clockMatchId === match.id && <div hidden={!clockOpen}><MatchClock key={`${tournamentId}:${match.id}`} tournamentId={tournamentId} matchId={match.id} /></div>}
           </div>
           {tournament?.participant_mode === "teams" && <div className="match-goal-section"><div className="match-goal-heading"><strong>Goleadores</strong><button type="button" onClick={() => openGoalForm(match)} disabled={!match.home_entry_id || !match.away_entry_id || (!(scorerPlayers[match.home_entry_id]?.length) && !(scorerPlayers[match.away_entry_id]?.length))}>+ Agregar goleador</button></div>
             {(match.goals ?? []).length > 0 && <ul className="match-goal-list">{(match.goals ?? []).map((goal) => <li key={goal.id}><span>{goal.entry_id === match.home_entry_id ? match.home_team_name : match.away_team_name}: <strong>{goal.player_name}</strong>{goal.minute !== null ? <small> · {goal.minute}&apos;</small> : null}</span><button type="button" aria-label={`Quitar gol de ${goal.player_name}`} disabled={goalSaving} onClick={() => void removeGoal(match, goal.id)}>×</button></li>)}</ul>}
@@ -238,19 +242,103 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
   </section>;
 }
 
-function MatchClock() {
+type MatchClockStage = "ready" | "running" | "paused" | "halftime" | "finished";
+
+type SavedMatchClock = {
+  durationMinutes: string;
+  remainingSeconds: number;
+  endAt: number | null;
+  period: 1 | 2;
+  stage: MatchClockStage;
+  soundEnabled: boolean;
+};
+
+function MatchClock({ tournamentId, matchId }: { tournamentId: string; matchId: string }) {
+  const storageKey = `fmc.match-clock.v1:${tournamentId}:${matchId}`;
   const [durationMinutes, setDurationMinutes] = useState("3");
   const [remainingSeconds, setRemainingSeconds] = useState(180);
   const [endAt, setEndAt] = useState<number | null>(null);
   const [period, setPeriod] = useState<1 | 2>(1);
-  const [stage, setStage] = useState<"ready" | "running" | "paused" | "halftime" | "finished">("ready");
+  const [stage, setStage] = useState<MatchClockStage>("ready");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [restored, setRestored] = useState(false);
   const whistleAudioRef = useRef<HTMLAudioElement | null>(null);
   const whistlePlayedForPeriod = useRef<1 | 2 | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const isValidDuration = Number.isInteger(Number(durationMinutes)) && Number(durationMinutes) >= 3 && Number(durationMinutes) <= 120;
 
   useEffect(() => {
-    if (stage !== "running" || endAt === null) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const serialized = window.localStorage.getItem(storageKey);
+        if (serialized) {
+          const saved = JSON.parse(serialized) as Partial<SavedMatchClock>;
+          const validStage = saved.stage === "ready" || saved.stage === "running" || saved.stage === "paused" || saved.stage === "halftime" || saved.stage === "finished";
+          if (typeof saved.durationMinutes === "string" && Number(saved.durationMinutes) >= 3 && Number(saved.durationMinutes) <= 120 &&
+              Number.isInteger(saved.remainingSeconds) && (saved.remainingSeconds ?? -1) >= 0 &&
+              (saved.period === 1 || saved.period === 2) && validStage && typeof saved.soundEnabled === "boolean" &&
+              (saved.endAt === null || (typeof saved.endAt === "number" && Number.isFinite(saved.endAt)))) {
+            setDurationMinutes(saved.durationMinutes);
+            setRemainingSeconds(saved.remainingSeconds!);
+            setEndAt(saved.endAt ?? null);
+            setPeriod(saved.period);
+            setStage(saved.stage!);
+            setSoundEnabled(saved.soundEnabled);
+          }
+        }
+      } catch {
+        // The clock still works if browser storage is unavailable or contains invalid data.
+      }
+      setRestored(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const saved: SavedMatchClock = { durationMinutes, remainingSeconds, endAt, period, stage, soundEnabled };
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(saved));
+    } catch {
+      // The clock continues to work for this visit if browser storage is unavailable.
+    }
+  }, [durationMinutes, endAt, period, remainingSeconds, restored, soundEnabled, stage, storageKey]);
+
+  const requestWakeLock = useCallback(async () => {
+    if (!("wakeLock" in navigator)) return;
+    try {
+      if (wakeLockRef.current && !wakeLockRef.current.released) return;
+      const sentinel = await navigator.wakeLock.request("screen");
+      wakeLockRef.current = sentinel;
+      sentinel.addEventListener("release", () => {
+        if (wakeLockRef.current === sentinel) wakeLockRef.current = null;
+      }, { once: true });
+    } catch {
+      // Wake Lock is optional; some browsers or power-saving modes do not allow it.
+    }
+  }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && stage === "running") void requestWakeLock();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    if (stage === "running") void requestWakeLock();
+    else if (wakeLockRef.current) {
+      const sentinel = wakeLockRef.current;
+      wakeLockRef.current = null;
+      void sentinel.release().catch(() => undefined);
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      const sentinel = wakeLockRef.current;
+      wakeLockRef.current = null;
+      if (sentinel) void sentinel.release().catch(() => undefined);
+    };
+  }, [requestWakeLock, stage]);
+
+  useEffect(() => {
+    if (!restored || stage !== "running" || endAt === null) return;
     const update = () => {
       const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
       setRemainingSeconds(next);
@@ -267,10 +355,11 @@ function MatchClock() {
     update();
     const interval = window.setInterval(update, 250);
     return () => window.clearInterval(interval);
-  }, [endAt, period, soundEnabled, stage]);
+  }, [endAt, period, restored, soundEnabled, stage]);
 
   function start() {
     if (!isValidDuration || stage === "finished") return;
+    void requestWakeLock();
     if (stage === "halftime") {
       const nextPeriodDuration = Number(durationMinutes) * 60;
       setPeriod(2);
@@ -321,7 +410,7 @@ function MatchClock() {
     <div className="match-clock-copy"><span className="section-kicker">RELOJ DE PRUEBA · 3 MIN CADA TIEMPO</span><strong className={stage === "halftime" || stage === "finished" ? "match-clock-finished" : ""} aria-live="off">{displayTime}</strong><small>{period === 1 ? "PRIMER TIEMPO" : "SEGUNDO TIEMPO"} · {statusText}</small></div>
     <label className="match-clock-duration"><span>Duración por tiempo</span><span className="match-clock-duration-input"><input type="number" min="3" max="120" step="1" inputMode="numeric" value={durationMinutes} disabled={stage !== "ready"} aria-invalid={!isValidDuration} onChange={(event) => changeDuration(event.target.value)} onBlur={() => { if (!isValidDuration) changeDuration("3"); }} /><i>min</i></span></label>
     <div className="match-clock-actions">{stage === "running" ? <button type="button" className="secondary-button" onClick={pause}>Pausar</button> : <button type="button" className="primary-button" disabled={!isValidDuration || remainingSeconds <= 0 || stage === "finished"} onClick={start}>{startLabel}</button>}<button type="button" className="secondary-button" onClick={reset} disabled={!isValidDuration}>Reiniciar partido</button><button className="secondary-button match-clock-sound" type="button" aria-pressed={soundEnabled} onClick={toggleSound}>{soundEnabled ? "Pitazo activado" : "Pitazo silenciado"}</button></div>
-    <p>Este reloj es de prueba: no modifica ni guarda el resultado.</p>
+    <p>El periodo y el tiempo restante se guardan en este dispositivo. Mantén la pantalla activa para que suene el pitazo; el teléfono puede suspender el audio si lo bloqueas manualmente.</p>
   </div>;
 }
 
