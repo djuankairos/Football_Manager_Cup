@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRightIcon, PlusIcon } from "@/components/icons";
 
 type Match = {
@@ -85,6 +85,7 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
   const [goalPlayerId, setGoalPlayerId] = useState("");
   const [goalMinute, setGoalMinute] = useState("");
   const [goalSaving, setGoalSaving] = useState(false);
+  const [clockMatchId, setClockMatchId] = useState<string | null>(null);
   const hasMatches = matches.length > 0;
 
   const loadMatches = useCallback(async () => {
@@ -215,6 +216,12 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
             <div className="score-edit-fields"><label className="tournament-field"><span>{match.home_team_name}</span><input type="number" min="0" max="99" inputMode="numeric" value={draft.homeGoals} onChange={(event) => setDraft((current) => ({ ...current, homeGoals: event.target.value }))} placeholder="Goles" /></label><span>:</span><label className="tournament-field"><span>{match.away_team_name}</span><input type="number" min="0" max="99" inputMode="numeric" value={draft.awayGoals} onChange={(event) => setDraft((current) => ({ ...current, awayGoals: event.target.value }))} placeholder="Goles" /></label></div>
             <div className="schedule-edit-actions"><button className="secondary-button" type="button" onClick={() => setEditingId(null)}>Cancelar</button><button className="primary-button" type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar cambios"}</button></div>
           </form> : <div className="schedule-match-footer"><span>{match.venue || "Cancha sin asignar"}</span><button type="button" onClick={() => beginEdit(match)}>{match.home_score === null ? "Editar / registrar resultado" : "Editar partido"} <ArrowUpRightIcon /></button></div>}
+          <div className="match-clock-block">
+            <button className="match-clock-toggle" type="button" aria-expanded={clockMatchId === match.id} onClick={() => setClockMatchId((current) => current === match.id ? null : match.id)}>
+              {clockMatchId === match.id ? "Cerrar reloj" : "Abrir reloj de partido"}
+            </button>
+            {clockMatchId === match.id && <MatchClock />}
+          </div>
           {tournament?.participant_mode === "teams" && <div className="match-goal-section"><div className="match-goal-heading"><strong>Goleadores</strong><button type="button" onClick={() => openGoalForm(match)} disabled={!match.home_entry_id || !match.away_entry_id || (!(scorerPlayers[match.home_entry_id]?.length) && !(scorerPlayers[match.away_entry_id]?.length))}>+ Agregar goleador</button></div>
             {(match.goals ?? []).length > 0 && <ul className="match-goal-list">{(match.goals ?? []).map((goal) => <li key={goal.id}><span>{goal.entry_id === match.home_entry_id ? match.home_team_name : match.away_team_name}: <strong>{goal.player_name}</strong>{goal.minute !== null ? <small> · {goal.minute}&apos;</small> : null}</span><button type="button" aria-label={`Quitar gol de ${goal.player_name}`} disabled={goalSaving} onClick={() => void removeGoal(match, goal.id)}>×</button></li>)}</ul>}
             {goalFormMatchId === match.id && <form className="goal-record-form" onSubmit={(event) => void recordGoal(event, match)}>
@@ -229,6 +236,99 @@ export function TournamentCalendar({ tournamentId, tournamentName, sport, format
       })}</div>
     </>}
   </section>;
+}
+
+function MatchClock() {
+  const [durationMinutes, setDurationMinutes] = useState("3");
+  const [remainingSeconds, setRemainingSeconds] = useState(180);
+  const [endAt, setEndAt] = useState<number | null>(null);
+  const [period, setPeriod] = useState<1 | 2>(1);
+  const [stage, setStage] = useState<"ready" | "running" | "paused" | "halftime" | "finished">("ready");
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const whistleAudioRef = useRef<HTMLAudioElement | null>(null);
+  const whistlePlayedForPeriod = useRef<1 | 2 | null>(null);
+  const isValidDuration = Number.isInteger(Number(durationMinutes)) && Number(durationMinutes) >= 3 && Number(durationMinutes) <= 120;
+
+  useEffect(() => {
+    if (stage !== "running" || endAt === null) return;
+    const update = () => {
+      const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setRemainingSeconds(next);
+      if (next === 0) {
+        setStage(period === 1 ? "halftime" : "finished");
+        setEndAt(null);
+        if (whistlePlayedForPeriod.current !== period) {
+          whistlePlayedForPeriod.current = period;
+          const whistleAudio = whistleAudioRef.current;
+          if (soundEnabled && whistleAudio) playMatchWhistle(whistleAudio);
+        }
+      }
+    };
+    update();
+    const interval = window.setInterval(update, 250);
+    return () => window.clearInterval(interval);
+  }, [endAt, period, soundEnabled, stage]);
+
+  function start() {
+    if (!isValidDuration || stage === "finished") return;
+    if (stage === "halftime") {
+      const nextPeriodDuration = Number(durationMinutes) * 60;
+      setPeriod(2);
+      whistlePlayedForPeriod.current = null;
+      setRemainingSeconds(nextPeriodDuration);
+      setEndAt(Date.now() + nextPeriodDuration * 1000);
+      setStage("running");
+      return;
+    }
+    if (remainingSeconds <= 0) return;
+    setEndAt(Date.now() + remainingSeconds * 1000);
+    setStage("running");
+  }
+
+  function pause() {
+    if (endAt !== null) setRemainingSeconds(Math.max(0, Math.ceil((endAt - Date.now()) / 1000)));
+    setStage("paused");
+    setEndAt(null);
+  }
+
+  function reset() {
+    if (!isValidDuration) return;
+    whistleAudioRef.current?.pause();
+    if (whistleAudioRef.current) whistleAudioRef.current.currentTime = 0;
+    setStage("ready");
+    setPeriod(1);
+    whistlePlayedForPeriod.current = null;
+    setEndAt(null);
+    setRemainingSeconds(Number(durationMinutes) * 60);
+  }
+
+  function changeDuration(value: string) {
+    setDurationMinutes(value);
+    const duration = Number(value);
+    if (Number.isInteger(duration) && duration >= 3 && duration <= 120) setRemainingSeconds(duration * 60);
+  }
+
+  function toggleSound() {
+    const nextSoundState = !soundEnabled;
+    setSoundEnabled(nextSoundState);
+  }
+
+  const displayTime = `${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`;
+  const statusText = stage === "running" ? "EN JUEGO" : stage === "paused" ? "PAUSADO" : stage === "halftime" ? "DESCANSO · INICIA EL 2.º TIEMPO" : stage === "finished" ? "PARTIDO FINALIZADO" : "LISTO PARA INICIAR";
+  const startLabel = stage === "halftime" ? "Iniciar 2.º tiempo" : stage === "paused" ? "Continuar" : "Iniciar 1.er tiempo";
+  return <div className="match-clock" aria-label="Reloj de prueba del partido">
+    <audio ref={whistleAudioRef} src="/sound/silbato.mp3" preload="auto" aria-hidden="true" />
+    <div className="match-clock-copy"><span className="section-kicker">RELOJ DE PRUEBA · 3 MIN CADA TIEMPO</span><strong className={stage === "halftime" || stage === "finished" ? "match-clock-finished" : ""} aria-live="off">{displayTime}</strong><small>{period === 1 ? "PRIMER TIEMPO" : "SEGUNDO TIEMPO"} · {statusText}</small></div>
+    <label className="match-clock-duration"><span>Duración por tiempo</span><span className="match-clock-duration-input"><input type="number" min="3" max="120" step="1" inputMode="numeric" value={durationMinutes} disabled={stage !== "ready"} aria-invalid={!isValidDuration} onChange={(event) => changeDuration(event.target.value)} onBlur={() => { if (!isValidDuration) changeDuration("3"); }} /><i>min</i></span></label>
+    <div className="match-clock-actions">{stage === "running" ? <button type="button" className="secondary-button" onClick={pause}>Pausar</button> : <button type="button" className="primary-button" disabled={!isValidDuration || remainingSeconds <= 0 || stage === "finished"} onClick={start}>{startLabel}</button>}<button type="button" className="secondary-button" onClick={reset} disabled={!isValidDuration}>Reiniciar partido</button><button className="secondary-button match-clock-sound" type="button" aria-pressed={soundEnabled} onClick={toggleSound}>{soundEnabled ? "Pitazo activado" : "Pitazo silenciado"}</button></div>
+    <p>Este reloj es de prueba: no modifica ni guarda el resultado.</p>
+  </div>;
+}
+
+function playMatchWhistle(audio: HTMLAudioElement | null) {
+  if (!audio) return;
+  audio.currentTime = 0;
+  void audio.play().catch(() => undefined);
 }
 
 function toLocalInput(iso: string): string {

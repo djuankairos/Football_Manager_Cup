@@ -18,6 +18,10 @@ export async function GET(_request: Request, context: RouteContext<"/api/tournam
       .eq("id", id).eq("owner_id", ownerId).maybeSingle();
     if (tournamentError) throw new Error("Could not load tournament.");
     if (!tournament) return NextResponse.json({ error: "No encontramos ese torneo." }, { status: 404 });
+    const { count: matchCount, error: matchCountError } = await admin.from("tournament_matches")
+      .select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("owner_id", ownerId);
+    if (matchCountError) throw new Error("Could not check whether the tournament has a schedule.");
+    const hasSchedule = (matchCount ?? 0) > 0;
 
     if (tournament.participant_mode === "teams") {
       const [entriesResult, teamsResult] = await Promise.all([
@@ -28,7 +32,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/tournam
       const entries = entriesResult.data.map((entry) => ({ ...entry, team: teamsResult.data.find((team) => team.id === entry.team_id) ?? null }));
       const registered = new Set(entries.map((entry) => entry.team_id));
       const available = teamsResult.data.filter((team) => !registered.has(team.id));
-      return NextResponse.json({ tournament, entries, available }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ tournament, entries, available, hasSchedule }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const [entriesResult, participantsResult] = await Promise.all([
@@ -39,7 +43,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/tournam
     const entries = entriesResult.data.map((entry) => ({ ...entry, participant: participantsResult.data.find((item) => item.id === entry.participant_id) ?? null }));
     const registered = new Set(entries.map((entry) => entry.participant_id));
     const available = participantsResult.data.filter((item) => !registered.has(item.id));
-    return NextResponse.json({ tournament, entries, available }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ tournament, entries, available, hasSchedule }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "No se pudo cargar la información del torneo." }, { status: 503 });
   }
@@ -63,6 +67,12 @@ export async function POST(request: Request, context: RouteContext<"/api/tournam
     const { data: tournament, error: tournamentError } = await admin.from("tournaments").select("id,owner_id,participant_mode").eq("id", id).eq("owner_id", ownerId).maybeSingle();
     if (tournamentError) throw new Error("Could not verify tournament.");
     if (!tournament) return NextResponse.json({ error: "No encontramos ese torneo." }, { status: 404 });
+    const { count: matchCount, error: matchCountError } = await admin.from("tournament_matches")
+      .select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("owner_id", ownerId);
+    if (matchCountError) throw new Error("Could not check whether the tournament has a schedule.");
+    if ((matchCount ?? 0) > 0) {
+      return NextResponse.json({ error: "La inscripción se cerró porque el torneo ya tiene calendario. Así evitamos dejar equipos sin partidos programados." }, { status: 409 });
+    }
 
     const entityIds = [...new Set(body.entityIds as string[])];
     const isTeamTournament = tournament.participant_mode === "teams";

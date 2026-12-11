@@ -154,6 +154,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .available-footer p { margin: 0; color: #8798ad; font-size: 9px; }
 .available-footer .primary-button { min-height: 38px; margin: 0; }
 .workspace-entries .roster-empty, .workspace-available .roster-empty { padding: 20px; }
+.workspace-locked { grid-template-columns: minmax(0,1fr); }
+.workspace-registration-lock { margin: 0 0 14px; padding: 12px 14px; border: 1px solid rgba(198,161,91,.28); background: rgba(198,161,91,.055); color: #c7b37f; font-size: 10px; line-height: 1.6; }
 .workspace-calendar-action { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding: 15px 17px; border: 1px solid rgba(198,161,91,.27); background: rgba(198,161,91,.045); }
 .workspace-calendar-action p { margin: 5px 0 0; color: #92a2b7; font-size: 10px; }
 .workspace-calendar-action .primary-button { margin: 0; }
@@ -180,6 +182,23 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .schedule-match-footer button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: #c2ccda; font-size: 9px; cursor: pointer; }
 .schedule-match-footer button:hover { color: var(--gold); }
 .schedule-match-footer button svg { width: 12px; height: 12px; }
+.match-clock-block { display: grid; justify-items: start; margin-top: 8px; }
+.match-clock-toggle { padding: 5px 0; border: 0; background: transparent; color: #d1bb84; font-size: 9px; cursor: pointer; }
+.match-clock-toggle:hover { color: var(--gold); }
+.match-clock { display: grid; grid-template-columns: minmax(120px,1fr) minmax(92px,.45fr) auto; align-items: center; gap: 12px; width: min(100%,620px); margin-top: 7px; padding: 12px; border: 1px solid rgba(198,161,91,.22); background: rgba(7,21,43,.5); }
+.match-clock-copy { display: grid; gap: 3px; }
+.match-clock-copy .section-kicker { font-size: 7px; }
+.match-clock-copy strong { color: #f3f5f7; font-size: 27px; font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: .05em; }
+.match-clock-copy strong.match-clock-finished { color: #d8a6a2; }
+.match-clock-copy small { color: #8092a8; font-size: 7px; letter-spacing: .1em; }
+.match-clock-duration { display: grid; gap: 5px; color: #8798ad; font-size: 8px; }
+.match-clock-duration-input { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 8px; border: 1px solid rgba(232,236,242,.14); background: #0b1f3b; }
+.match-clock-duration-input input { width: 43px; border: 0; outline: 0; background: transparent; color: #e8ecf2; font-size: 12px; }
+.match-clock-duration-input i { color: #8293a9; font-size: 8px; font-style: normal; }
+.match-clock-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.match-clock-actions .primary-button, .match-clock-actions .secondary-button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; padding-inline: 10px; font-size: 9px; }
+.match-clock-sound[aria-pressed="false"] { border-color: rgba(232,236,242,.12); color: #8192a8; }
+.match-clock > p { grid-column: 1 / -1; margin: -3px 0 0; color: #71839b; font-size: 8px; }
 .schedule-edit-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding-top: 10px; }
 .schedule-edit-form .tournament-field input { min-height: 39px; }
 .score-edit-fields { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: end; gap: 10px; }
@@ -463,6 +482,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .team-manager-grid { grid-template-columns: minmax(0,1fr); }
   .participant-layout { grid-template-columns: minmax(0,1fr); }
   .tournament-workspace-grid { grid-template-columns: minmax(0,1fr); }
+  .workspace-locked { grid-template-columns: minmax(0,1fr); }
   .workspace-calendar-action { align-items: stretch; flex-direction: column; }
   .workspace-calendar-action .primary-button { justify-content: center; }
   .schedule-edit-form { grid-template-columns: minmax(0,1fr); }
@@ -470,6 +490,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .schedule-match-card { padding-inline: 10px; }
   .schedule-match-teams { gap: 5px; }
   .schedule-match-teams strong { font-size: 10px; }
+  .match-clock { grid-template-columns: minmax(0,1fr) minmax(80px,.5fr); gap: 10px; padding: 10px; }
+  .match-clock-copy strong { font-size: 24px; }
+  .match-clock-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .goal-record-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .goal-form-actions, .goal-note { grid-column: 1 / -1; }
   .goal-form-actions { justify-content: flex-end; }
